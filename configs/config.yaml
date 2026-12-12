@@ -1,0 +1,27 @@
+
+name: extractor
+
+model: deepvk/deberta-v1-distill
+epochs: 5
+batch_size: 16
+eval_batch_size: 32
+lr: 2.0e-5
+weight_decay: 0.01
+warmup_ratio: 0.1
+max_len: 512
+tail_tokens: 128
+stride: 384            # шаг скользящих окон на инференсе (должен быть < max_len)
+max_span_tokens: 24
+threshold: 0.5         # p_none >= threshold -> NONE
+gate_threshold: null   # порог затвора модели 1 для каскада (нужен CLASSIFIER_DIR= в make); null — без затвора
+seed: 42
+num_workers: 2
+patience: 3            # эпох без улучшения macro-F1 до ранней остановки; null — выключить
+
+# Экспериментальные режимы ноутбука (в DEFAULT_CFG их нет):
+# vertical_batches: true
+# vertical_balanced: true   # требует vertical_batches
+# balance_price: true       # требует vertical_batches
+# train_windows: all        # all | single
+# epoch_selection: sweep    # sweep | fixed
+# fgm_epsilon: 0.5
