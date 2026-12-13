@@ -2,12 +2,10 @@
 
 Супервизия для start/end-голов берётся из `target` без ручной разметки: текст цели ищется
 в репликах покупателя — сначала точным совпадением с границами по цифрам, затем с гибкими
-пробелами. Отчёт покрытия attach_spans — главный гейт разметки.
+пробелами. Статистику покрытия возвращает attach_spans — это гейт разметки.
 """
 import re
 from collections import Counter
-
-from train.core.config import WHITESPACE_RE
 
 # --- sync:begin extraction(1).ipynb bounded_pattern flex_pattern locate_span raw_to_norm span_raw_text attach_spans ---
 def bounded_pattern(target):
@@ -65,9 +63,8 @@ def span_raw_text(row, cs, ce):
 
 def attach_spans(rows, name):
     """Вешает на ряды row['span'] = {'start','end','raw_start','raw_end','message','how'}
-    для целей-цен; печатает покрытие."""
+    для целей-цен; возвращает статистику покрытия."""
     stats = Counter()
-    not_found = []
     for row in rows:
         if not row['has_price']:
             row['span'] = None
@@ -75,14 +72,12 @@ def attach_spans(rows, name):
         found = locate_span(row)
         if found is None:
             row['span'] = None
-            not_found.append(row)
             stats['price_not_found'] += 1
             continue
         message_idx, raw_start, raw_end, how = found
         norm = raw_to_norm(row['messages'][message_idx], raw_start, raw_end)
         if norm is None:
             row['span'] = None
-            not_found.append(row)
             stats['price_unmapped'] += 1
             continue
         start, end = norm
@@ -92,19 +87,6 @@ def attach_spans(rows, name):
             'message': message_idx, 'how': how,
         }
         stats['price_' + how] += 1
-
-    n_price = sum(r['has_price'] for r in rows)
-    print(f'=== {name}: спан-разметка ===')
-    for key in ('price_exact', 'price_flex', 'price_unmapped', 'price_not_found'):
-        n = stats[key]
-        print(f'  {key:<18} {n:>7,} ({100 * n / max(n_price, 1):5.1f}% от {n_price:,} целей-цен)')
-    weird = [r for r in rows if r['has_price'] and WHITESPACE_RE.sub(' ', r['target']) != r['target'].strip()]
-    padded = [r for r in rows if r['has_price'] and r['target'] != r['target'].strip()]
-    print(f'  целей с нестандартными пробелами (нормализация меняет текст): {len(weird):,}')
-    print(f'  целей с пробелами по краям: {len(padded):,}')
-    for row in not_found[:10]:
-        buyer = ' | '.join(m['raw'][:80] for m in row['messages'] if m['is_buyer'])
-        print(f"  не найден: chat_id={row['chat_id']} target={row['target']!r}; покупатель: {buyer[:200]}")
     return stats
 
 # --- sync:end ---

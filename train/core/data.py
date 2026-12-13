@@ -144,9 +144,6 @@ def prepare_dataset(data_dir):
     train_rows_all, val_rows = build_rows(train), build_rows(val)
     print(f'train: {dedup_info["rows_raw"]:,} строк, после дедупа {dedup_info["rows_after_dedup"]:,}; '
           f'val: {len(val_rows):,}')
-    overlap = {r['chat_id'] for r in train_rows_all} & {r['chat_id'] for r in val_rows}
-    if overlap:
-        print(f'ВНИМАНИЕ: {len(overlap)} chat_id встречаются и в train, и в val')
     with_price = sum(r['has_price'] for r in train_rows_all)
     print(f'обучение на {len(train_rows_all):,} диалогах, из них с ценой {with_price:,}')
 

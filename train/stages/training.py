@@ -113,20 +113,6 @@ def train_model(cfg, train_rows, val_rows, output_dir=None):
         raise ValueError(f'Неизвестный train_windows: {windows_mode!r} (ожидалось all или single)')
     if train_ds.skipped:
         print('Пропущено при сборке train-датасета:', dict(train_ds.skipped))
-    services_windows = [w for w in train_ds.windows
-                        if train_rows[w['row']]['vertical'] == 'Services']
-    services_span = sum(w['start'] > 0 for w in services_windows)
-    services_none = len(services_windows) - services_span
-    if services_span and services_none:
-        # обратные частоты классов Services (средний вес = 1): NONE в Services частый, спан редкий
-        serv_weights = (len(services_windows) / (2 * services_none),
-                        len(services_windows) / (2 * services_span))
-        print(f'Services: NONE {services_none:,} окон '
-              f'({100 * services_none / len(services_windows):.0f}%), спан {services_span:,} '
-              f'({100 * services_span / len(services_windows):.0f}%) — веса лосса none/span '
-              f'{serv_weights[0]:.2f}/{serv_weights[1]:.2f}')
-    else:
-        serv_weights = None  # один класс в Services — балансировать нечем
     collate = make_collate_fn(tokenizer.pad_token_id)
     if cfg.get('vertical_balanced') and not cfg.get('vertical_batches'):
         raise ValueError('vertical_balanced требует vertical_batches=True')
@@ -184,17 +170,15 @@ def train_model(cfg, train_rows, val_rows, output_dir=None):
             start = start.to(DEVICE)
             end = end.to(DEVICE)
             start_logits, end_logits = forward_logits(model, input_ids, attention_mask)
-            batch_verticals = {train_rows[int(i)]['vertical'] for i in _rows.tolist()}
-            serv = serv_weights if batch_verticals == {'Services'} else None
             loss = span_loss(allowed_log_probs(start_logits, buyer),
-                             allowed_log_probs(end_logits, buyer), start, end, serv=serv)
+                             allowed_log_probs(end_logits, buyer), start, end)
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
             if fgm is not None:
                 fgm.attack()
                 start_logits, end_logits = forward_logits(model, input_ids, attention_mask)
                 span_loss(allowed_log_probs(start_logits, buyer),
-                          allowed_log_probs(end_logits, buyer), start, end, serv=serv).backward()
+                          allowed_log_probs(end_logits, buyer), start, end).backward()
                 fgm.restore()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step()

@@ -27,19 +27,9 @@ def allowed_log_probs(logits, buyer):
     return torch.log_softmax(logits.masked_fill(~allowed, torch.finfo(logits.dtype).min), dim=-1)
 
 
-def span_loss(start_logp, end_logp, start, end, serv=None):
-    if serv is None:
-        return (torch.nn.functional.nll_loss(start_logp, start)
-                + torch.nn.functional.nll_loss(end_logp, end))
-    # serv=(вес NONE, вес спана) по частоте классов в train: редкий спан весит больше,
-    # ошибка на NONE слабее ошибки на цену
-    w_none, w_span = serv
-    is_none = (start == 0) & (end == 0)
-    weights = torch.where(is_none,
-                          start_logp.new_tensor(w_none), start_logp.new_tensor(w_span))
-    per_example = (torch.nn.functional.nll_loss(start_logp, start, reduction='none')
-                   + torch.nn.functional.nll_loss(end_logp, end, reduction='none'))
-    return (per_example * weights).mean()
+def span_loss(start_logp, end_logp, start, end):
+    return (torch.nn.functional.nll_loss(start_logp, start)
+            + torch.nn.functional.nll_loss(end_logp, end))
 
 
 def decode_window(start_logp, end_logp, buyer_mask, max_span_tokens, top_starts=20):

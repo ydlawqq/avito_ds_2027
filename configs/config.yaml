@@ -1,5 +1,5 @@
 
-name: extractor
+name: main
 
 model: deepvk/deberta-v1-distill
 epochs: 5
@@ -19,9 +19,10 @@ num_workers: 2
 patience: 3            # эпох без улучшения macro-F1 до ранней остановки; null — выключить
 
 # Экспериментальные режимы ноутбука (в DEFAULT_CFG их нет):
-# vertical_batches: true
+vertical_batches: true     # батчи однородны по вертикали
 # vertical_balanced: true   # требует vertical_batches
 # balance_price: true       # требует vertical_batches
 # train_windows: all        # all | single
 # epoch_selection: sweep    # sweep | fixed
 # fgm_epsilon: 0.5
+  
