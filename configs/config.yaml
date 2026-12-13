@@ -3,7 +3,7 @@ name: main
 
 model: deepvk/deberta-v1-distill
 epochs: 5
-batch_size: 16
+batch_size: 32
 eval_batch_size: 32
 lr: 2.0e-5
 weight_decay: 0.01

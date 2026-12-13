@@ -85,7 +85,7 @@ upd: во время написания я еще подумал, что мож�
 | Параметр | Значение | Смысл |
 |---|---|---|
 | `model` | `deepvk/deberta-v1-distill` | базовая модель |
-| `epochs` | 5 | эпох обучения |
+| `epochs` | 7 | эпох обучения |
 | `batch_size` / `eval_batch_size` | 16 / 32 | размеры батчей |
 | `lr` | 2e-5 | learning rate |
 | `weight_decay` / `warmup_ratio` | 0.01 / 0.1 | регуляризация и warmup |
@@ -108,12 +108,9 @@ upd: во время написания я еще подумал, что мож�
 
 После `make train` в `outputs/experiments/<name>/reports/` появляются `metrics.json`, `train_report.json`, `errors.md`, `val_predictions.csv`. Реальные значения macro-F1 зависят от прогона и модель/данные - отчёт заполняется автоматически. `make answer` по умолчанию подхватывает пороги по вертикалям из `metrics.json` (секция 2b); `THRESHOLD=` / `--threshold-json` перекрывают их.
 
-Что проверено без обучения: `make selftest` - 10 самопроверок на синтетике (оффсеты нормализации, окна, датасет, семплер, декод, скорер, пороги, пороги answer, FGM); полный e2e `train → answer` прогнан на tiny2 и синтетике - формат §5.3, дословные спаны, ровно одна строка на `chat_id`.
-
-
 ## Запуск
 
-Обучал на инстансе от [modelscope](https://www.modelscope.ai/) 
+Обучал на бесплатном инстансе от [modelscope](https://www.modelscope.ai/) (NVIDIA A10 24GB)
 
 Данные кладутся в `candidate_data/` (`train.csv`, `val.csv`, `test.csv`).
 
@@ -127,15 +124,17 @@ source .venv/bin/activate
 
 pip install -r requirements.txt
 
-# обучение на candidate_data/{train,val}.csv -> outputs/experiments/extractor/checkpoints/best
+# обучение на candidate_data/{train,val}.csv
 make train 
 
-# ответ для test.csv -> answer.csv (chat_id,target_price, формат §5.3)
-make answer
+# ответ для test.csv -> answer.csv (chat_id,target_price)
+make answer OUTPUT_CSV={ваша папка} # по умолчанию сохраняется в корень проекта
 
 # всё подряд
 make all
 ```
+
+
 
 ## Почему выбрал такое решение
 
@@ -159,10 +158,10 @@ VerticalSampler добавил, потому что у нас есть явно�
 ## Итоговая структура проекта
 
 ```
-Makefile                     # make train / answer / all / selftest / sync-check / clean
-configs/config.yaml          # гиперпараметры (между DEFAULT_CFG и флагами CLI)
+Makefile                     # make train / answer / all 
+configs/config.yaml          # гиперпараметры 
 train/
-  core/                      # синхронизируется с extraction(1).ipynb (sync-блоки)
+  core/                      
     config.py                # DEFAULT_CFG, загрузка yaml, DEVICE
     data.py                  # чтение CSV, payload -> текст, target -> спан
     spans.py                 # нормализация, поиск target, обратные смещения
@@ -170,16 +169,16 @@ train/
     model.py                 # QA-модель, декод окна, p_none, build_answers
     metrics.py               # F1/macro-F1, сетка порогов, оракул
   stages/                    # ручные стадии пайплайна
-    training.py              # train_model, FGM, sanity-переобучение
+    training.py              # train_model
     evaluation.py            # отчёт на val, каскад, разбор ошибок
     predict.py               # predict_test -> answer.csv
   scripts/
     train.py                 # make train
     answer.py                # make answer
     selftest.py              # make selftest (10 самопроверок)
-tools/sync_from_notebooks.py # сверка/перенос sync-блоков из ноутбука
-extraction(1).ipynb          # исходный ноутбук (источник истины)
-experiments/exps.ipynb       # строки запусков экспериментов
+experiments/
+  exps.ipynb                 # строки запусков экспериментов
+  tfidf_baseline.ipynb       # baseline: TF-IDF и LogisticRegression
 EDA/01_eda.ipynb             # разведочный анализ
 candidate_data/              # train.csv, val.csv, test.csv
 requirements.txt
