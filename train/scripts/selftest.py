@@ -319,6 +319,46 @@ def _self_test_thresholds():
     print('Самопроверка порогов по вертикалям: OK')
 
 
+def _self_test_answer_thresholds():
+    import contextlib
+    import io
+    import json
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from train.core.metrics import load_vertical_thresholds
+    from train.scripts.answer import resolve_thresholds
+
+    thresholds = {'Goods': 0.35, 'Transport': 0.60, 'Realty': 0.45, 'Services': 0.85}
+    with tempfile.TemporaryDirectory() as tmp:
+        reports = Path(tmp)
+        assert load_vertical_thresholds(reports) is None
+
+        (reports / 'metrics.json').write_text(json.dumps({
+            'per_vertical': {'thresholds': thresholds}}), encoding='utf-8')
+        assert load_vertical_thresholds(reports) == thresholds
+
+        # по умолчанию answer берёт пороги вертикалей из metrics.json
+        args = SimpleNamespace(threshold=None, threshold_json=None, checkpoint=None)
+        assert resolve_thresholds(args, {'threshold': 0.5}, reports) == thresholds
+
+        # явный CLI-порог и словарь из config.yaml сильнее отчёта
+        args = SimpleNamespace(threshold=0.4, threshold_json=None, checkpoint=None)
+        assert resolve_thresholds(args, {'threshold': 0.4}, reports) == 0.4
+        args = SimpleNamespace(threshold=None, threshold_json=None, checkpoint=None)
+        assert resolve_thresholds(args, {'threshold': thresholds}, reports) == thresholds
+
+        # кастомный чекпойнт и неполный metrics.json -> порог из конфига
+        args = SimpleNamespace(threshold=None, threshold_json=None, checkpoint='custom/best')
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert resolve_thresholds(args, {'threshold': 0.5}, reports) == 0.5
+            (reports / 'metrics.json').write_text(json.dumps({
+                'per_vertical': {'thresholds': {'Goods': 0.35}}}), encoding='utf-8')
+            assert load_vertical_thresholds(reports) is None
+    print('Самопроверка порогов answer: OK')
+
+
 def _self_test_fgm():
     # у строк эмбеддинга с градиентом сдвиг имеет длину epsilon, у остальных — нулевой;
     # restore возвращает исходные веса
@@ -373,6 +413,7 @@ TESTS = [
     _self_test_decode,
     _self_test_scorer,
     _self_test_thresholds,
+    _self_test_answer_thresholds,
     _self_test_fgm,
 ]
 

@@ -12,7 +12,7 @@ max_len: 512
 tail_tokens: 128
 stride: 384            # шаг скользящих окон на инференсе (должен быть < max_len)
 max_span_tokens: 24
-threshold: 0.5         # p_none >= threshold -> NONE
+threshold: 0.5         # глобальный p_none >= threshold -> NONE; make answer берёт пороги вертикалей из metrics.json
 gate_threshold: null   # порог затвора модели 1 для каскада (нужен CLASSIFIER_DIR= в make); null — без затвора
 seed: 42
 num_workers: 2

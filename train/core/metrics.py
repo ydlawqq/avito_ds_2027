@@ -3,6 +3,9 @@
 По каждой вертикали F1 = 2C/(P+T) (C — посимвольные совпадения), итог — macro-F1 по 4
 вертикалям. Пустой знаменатель -> 0.0 (соглашение из ТЗ).
 """
+import json
+from pathlib import Path
+
 import numpy as np
 
 from train.core.config import VERTS
@@ -94,3 +97,36 @@ def oracle_report(rows, predicts, threshold):
             'exact_rate': correct / total if total else 0.0}
 
 # --- sync:end ---
+
+
+def load_vertical_thresholds(reports_dir):
+    """Лучшие пороги p_none по вертикалям из reports/metrics.json (секция 2b отчёта).
+
+    Возвращает {вертикаль: порог} или None, если файла нет или пороги неполные/битые.
+    """
+    path = Path(reports_dir) / 'metrics.json'
+    if not path.exists():
+        return None
+    try:
+        report = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f'Не удалось прочитать {path}: {exc}')
+        return None
+    if not isinstance(report, dict):
+        return None
+    thresholds = (report.get('per_vertical') or {}).get('thresholds')
+    if not isinstance(thresholds, dict):
+        return None
+    missing = [vertical for vertical in VERTS if vertical not in thresholds]
+    if missing:
+        print(f'В {path} нет порогов для вертикалей: {missing}')
+        return None
+    try:
+        values = {vertical: float(thresholds[vertical]) for vertical in VERTS}
+    except (TypeError, ValueError):
+        print(f'В {path} некорректные пороги: {thresholds}')
+        return None
+    if not all(0.0 <= value <= 1.0 for value in values.values()):
+        print(f'В {path} пороги вне [0, 1]: {values}')
+        return None
+    return values

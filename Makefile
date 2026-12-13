@@ -79,7 +79,7 @@ all: train answer
 help:
 	@echo "make train       обучение экстрактора -> $(OUTPUT_DIR)/experiments/<name>/checkpoints/best + отчёты на val (пороги: reports/metrics.json)"
 	@echo "make train LOG_FILE=logs/train.log   ... и весь вывод обучения дублируется в файл"
-	@echo "make answer      чекпойнт best -> test -> $(OUTPUT_CSV) (формат §5.3 ТЗ)"
+	@echo "make answer      чекпойнт best -> test -> $(OUTPUT_CSV) (пороги p_none по вертикалям из metrics.json)"
 	@echo "make all         обучение и answer подряд"
 	@echo "make selftest    самопроверки на синтетике (секунды, без GPU и данных)"
 	@echo "make sync-check  модули train/ не разъехались с extraction(1).ipynb"
